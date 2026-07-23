@@ -1,4 +1,5 @@
 import os
+import json
 import numpy as np
 import tensorflow as tf
 from tensorflow.keras import layers, models
@@ -6,7 +7,7 @@ from datasets import load_dataset
 
 IMG_SIZE = 128
 BATCH = 32
-EPOCHS = 8
+EPOCHS = 10
 
 # PlantVillage dataset from Hugging Face
 ds = load_dataset("BrandonFors/Plant-Diseases-PlantVillage-Dataset")
@@ -31,7 +32,14 @@ def to_tf(split):
 train_ds = to_tf("train")
 val_ds = to_tf("validation") if "validation" in ds else to_tf("test")
 
-# MobileNetV2 backbone, frozen, with a small classification head on top
+# light augmentation, runs only during training
+augment = tf.keras.Sequential([
+    layers.RandomFlip("horizontal"),
+    layers.RandomRotation(0.1),
+    layers.RandomZoom(0.1),
+])
+
+# frozen MobileNetV2 backbone + custom classification head
 base = tf.keras.applications.MobileNetV2(
     input_shape=(IMG_SIZE, IMG_SIZE, 3),
     include_top=False,
@@ -39,14 +47,14 @@ base = tf.keras.applications.MobileNetV2(
 )
 base.trainable = False
 
-model = models.Sequential([
-    base,
-    layers.GlobalAveragePooling2D(),
-    layers.Dropout(0.3),
-    layers.Dense(128, activation="relu"),
-    layers.Dropout(0.2),
-    layers.Dense(num_classes, activation="softmax"),
-])
+inputs = layers.Input(shape=(IMG_SIZE, IMG_SIZE, 3))
+x = augment(inputs)
+x = base(x, training=False)
+x = layers.GlobalAveragePooling2D()(x)
+x = layers.Dense(256, activation="relu")(x)
+x = layers.Dropout(0.3)(x)
+outputs = layers.Dense(num_classes, activation="softmax")(x)
+model = models.Model(inputs, outputs)
 
 model.compile(
     optimizer="adam",
@@ -54,12 +62,14 @@ model.compile(
     metrics=["accuracy"],
 )
 
-model.fit(train_ds, validation_data=val_ds, epochs=EPOCHS)
+stop = tf.keras.callbacks.EarlyStopping(
+    monitor="val_accuracy", patience=3, restore_best_weights=True
+)
 
-model.save("crop_disease_model.keras")
+model.fit(train_ds, validation_data=val_ds, epochs=EPOCHS, callbacks=[stop])
 
-import json
+model.save("crop_disease_classifier.keras")
 with open("class_names.json", "w") as f:
     json.dump(labels, f)
 
-print("saved crop_disease_model.keras and class_names.json")
+print("saved crop_disease_classifier.keras and class_names.json")
