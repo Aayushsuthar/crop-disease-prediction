@@ -33,21 +33,28 @@ The training notebook also produces a full 38-class classification report, a con
 
 | File | Description |
 |---|---|
-| `01_crop_disease_prediction.ipynb` | Full end-to-end notebook: data loading, model, training, evaluation, visuals, and the Gradio app. |
+| `train.py` | Reproducible training script: loads the dataset, builds and trains the model, saves `crop_disease_classifier.keras` and `class_names.json`. |
 | `app.py` | Standalone deployable Gradio app. |
+| `01_crop_disease_prediction.ipynb` | Full end-to-end notebook with data loading, training, evaluation and visuals. |
 | `requirements.txt` | Python dependencies. |
 
-> The trained model file (`crop_disease_classifier.keras`, ~13.7 MB) and `class_names.json` are produced by running the notebook. Add them next to `app.py` before deploying, or re-run the notebook to regenerate them.
+> The trained model file (`crop_disease_classifier.keras`, ~13.7 MB) and `class_names.json` are produced by running `train.py`. They are not committed to keep the repo lightweight.
 
 ## Run locally
 
 ```bash
 pip install -r requirements.txt
-# make sure crop_disease_classifier.keras and class_names.json are in this folder
+
+# 1) train the model (produces crop_disease_classifier.keras + class_names.json)
+python train.py
+
+# 2) launch the web app
 python app.py
 ```
 
 Then open the local URL Gradio prints (usually http://127.0.0.1:7860).
+
+Training on a T4 GPU takes roughly 20 minutes for 10 epochs. If you already have the two artifact files, you can skip step 1 and run `app.py` directly.
 
 ## Deploy to Hugging Face Spaces
 
@@ -55,12 +62,7 @@ Then open the local URL Gradio prints (usually http://127.0.0.1:7860).
 2. Upload `app.py`, `requirements.txt`, `crop_disease_classifier.keras`, and `class_names.json`.
 3. The Space builds automatically and serves the app publicly.
 
-## How to reproduce training
-
-Open `01_crop_disease_prediction.ipynb` in Google Colab (GPU runtime recommended), then Runtime -> Run all. Training 10 epochs on a T4 GPU takes roughly 20 minutes.
-
 ## Notes
 
 - Predictions are a decision-support aid, not a substitute for a professional agronomist.
 - The model was trained from scratch for this project; libraries are used but code was not copied from other projects.
-# crop-disease-prediction
